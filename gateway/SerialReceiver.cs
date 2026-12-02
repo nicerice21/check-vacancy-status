@@ -14,17 +14,20 @@ public sealed class SerialReceiver : BackgroundService
     private readonly GatewayOptions _options;
     private readonly TweliteParser _parser;
     private readonly Channel<TwelitePacket> _channel;
+    private readonly GatewayStatus _status;
     private readonly ILogger<SerialReceiver> _logger;
 
     public SerialReceiver(
         IOptions<GatewayOptions> options,
         TweliteParser parser,
         Channel<TwelitePacket> channel,
+        GatewayStatus status,
         ILogger<SerialReceiver> logger)
     {
         _options = options.Value;
         _parser = parser;
         _channel = channel;
+        _status = status;
         _logger = logger;
     }
 
@@ -45,6 +48,7 @@ public sealed class SerialReceiver : BackgroundService
                 using var port = OpenPort(portName);
                 port.Open();
                 _logger.LogInformation("シリアルポート {Port} を開きました。", portName);
+                _status.MarkSerialConnected(portName);
 
                 while (!stoppingToken.IsCancellationRequested)
                 {
@@ -72,6 +76,7 @@ public sealed class SerialReceiver : BackgroundService
                         packet.Lqi,
                         packet.IsRegular);
 
+                    _status.MarkPacketReceived(packet.ReceivedAt);
                     await _channel.Writer.WriteAsync(packet, stoppingToken);
                 }
             }
@@ -82,6 +87,7 @@ public sealed class SerialReceiver : BackgroundService
             catch (Exception ex)
             {
                 _logger.LogError(ex, "シリアル受信に失敗しました。5 秒後に再接続します。");
+                _status.MarkSerialDisconnected($"シリアル受信に失敗しました。{ex.Message}");
                 await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
             }
         }
@@ -105,6 +111,7 @@ public sealed class SerialReceiver : BackgroundService
                 "指定されたシリアルポート {Port} が見つかりません。利用可能なポート: {Ports}",
                 configured,
                 string.Join(", ", SerialPort.GetPortNames()));
+            _status.MarkSerialDisconnected($"指定されたシリアルポート {configured} が見つかりません。");
             return null;
         }
 
@@ -121,6 +128,7 @@ public sealed class SerialReceiver : BackgroundService
         _logger.LogError(
             "シリアルポートが未設定で、MONOSTICK も自動検出できませんでした。Serial:PortName を設定してください。利用可能なポート: {Ports}",
             string.Join(", ", SerialPort.GetPortNames()));
+        _status.MarkSerialDisconnected("MONOSTICK が見つかりません。Serial:PortName を設定してください。");
         return null;
     }
 

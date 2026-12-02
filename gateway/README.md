@@ -9,7 +9,10 @@ MONOSTICK のシリアル出力（アスキー形式）を受信・解析し、A
 
 | ファイル              | 役割                                             |
 | --------------------- | ------------------------------------------------ |
-| `Program.cs`          | Host 構築・DI・BackgroundService 登録            |
+| `Program.cs`          | Host 構築・DI・起動モード（トレイ / コンソール / サービス） |
+| `TrayApplicationContext.cs` | タスクトレイ常駐 UI（状態・ログ・終了）    |
+| `GatewayStatus.cs`    | トレイ表示用の稼働状況と通知                     |
+| `ConsoleSupport.cs`   | `--console` 時に呼び出し元のコンソールへ接続     |
 | `GatewayOptions.cs`   | 設定（シリアル / Azure / 部屋 / リトライ）       |
 | `TweliteParser.cs`    | アスキー形式パケットの解析・チェックサム検証     |
 | `SerialReceiver.cs`   | シリアル受信 → キュー                            |
@@ -17,9 +20,12 @@ MONOSTICK のシリアル出力（アスキー形式）を受信・解析し、A
 | `BufferStore.cs`      | 送信失敗時の `buffer.jsonl` 退避・再送           |
 | `IngestClient.cs`     | ingest API への HTTP クライアント                |
 | `FileLoggerProvider.cs` | ファイルログ（`gateway.log`）                  |
+| `Assets/gateway.ico`  | トレイ / EXE 用アイコン                          |
+| `scripts/install-startup.ps1` | ログオン時の自動起動を登録する             |
 | `scripts/install-service.ps1` | Windows サービス登録スクリプト           |
 | `scripts/capture-serial.ps1` | シリアル出力のキャプチャ（診断用）      |
-| `tests/Gateway.Tests` | `TweliteParser` / ファイルログの単体テスト       |
+| `scripts/generate-icon.ps1` | アイコン生成（`gateway.ico` の再生成用）   |
+| `tests/Gateway.Tests` | `TweliteParser` / 稼働状況 / ファイルログの単体テスト |
 
 ## ビルド・テスト
 
@@ -28,6 +34,23 @@ dotnet test ..\VacancyMonitor.sln
 ```
 
 ## 実行
+
+既定では**タスクトレイに常駐**し、コンソール ウィンドウは表示しない。
+トレイ アイコンを右クリックすると次のメニューが使える。
+
+- 状態（MONOSTICK の接続有無・送信エラーの有無）、最終受信時刻、最終送信時刻
+- ログを開く / ログのフォルダーを開く（ダブルクリックでもログを開く）
+- 終了
+
+MONOSTICK の接続・切断や ingest 送信の失敗はバルーン通知で知らせる。
+二重起動は Mutex で防止している。設定・ログ・退避ファイルの相対パスは、
+exe と同じフォルダーを基準にする（ログオン時の自動起動でも同じ場所に出力される）。
+
+開発中にログをコンソールで見たい場合は `--console` を付ける。
+
+```powershell
+dotnet run --project gateway -- --console
+```
 
 `appsettings.json` の `Serial` を実機に合わせて設定する。`PortName` が空の場合は
 **FTDI の MONOSTICK を自動検出**するため、Bluetooth などの関係のない COM ポートを
@@ -91,8 +114,9 @@ App_Wings が正しく動作していれば `:78811501...` のような `0x81` �
 
 ## ログ
 
-標準出力に加えて、実行ディレクトリの `gateway.log` に追記する。出力先は
-`FileLogPath`（環境変数 `FileLogPath`）で変更できる。
+標準出力に加えて、実行ディレクトリ（exe と同じフォルダー）の `gateway.log` に追記する。
+トレイ メニューの「ログを開く」からも開ける。出力先は `FileLogPath`
+（環境変数 `FileLogPath`）で変更できる。
 
 ```powershell
 $env:FileLogPath = "C:\Logs\gateway.log"
@@ -102,12 +126,25 @@ $env:FileLogPath = "C:\Logs\gateway.log"
 
 ## 自動起動
 
-### Windows サービス（推奨）
+### タスクトレイ常駐（既定・推奨）
 
-管理者権限の PowerShell で、publish 済みの `Gateway.exe` をサービスとして登録する。
+ログオン時に自動起動するショートカットをスタートアップに登録する（管理者権限は不要）。
 
 ```powershell
 # 事前に「配布」の publish を実行しておく
+.\scripts\install-startup.ps1
+
+# 解除する場合
+.\scripts\install-startup.ps1 -Uninstall
+```
+
+### Windows サービス
+
+画面なしで常時稼働させたい場合は、管理者権限の PowerShell で
+publish 済みの `Gateway.exe` をサービスとして登録する。サービスとして起動された
+場合はタスクトレイ UI を出さず、ワーカーとして動作する（起動モードは自動判定）。
+
+```powershell
 .\scripts\install-service.ps1
 
 # 削除する場合
@@ -116,10 +153,12 @@ $env:FileLogPath = "C:\Logs\gateway.log"
 
 サービス名は `VacancyGateway`。`Program.cs` の `AddWindowsService` と対応している。
 
+> タスクトレイ常駐とサービスを同時に動かすと COM ポートを奪い合うため、
+> どちらか一方だけを使うこと。
+
 ### タスク スケジューラ
 
-サービス化しない場合は、タスク スケジューラで「ログオン時に `Gateway.exe` を
-起動」するタスクを登録する。
+タスク スケジューラで「ログオン時に `Gateway.exe` を起動」するタスクを登録してもよい。
 
 ## 配布
 
@@ -133,5 +172,5 @@ dotnet publish -p:PublishProfile=win-x64
 dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
 ```
 
-出力は `bin/Release/net10.0/win-x64/publish/Gateway.exe`。`appsettings.json` と
-合わせて配置すれば .NET ランタイムなしで動作する。
+出力は `bin/Release/net10.0-windows/win-x64/publish/Gateway.exe`。`appsettings.json` と
+合わせて配置すれば .NET ランタイムなしで動作する。アイコンは exe に埋め込まれる。

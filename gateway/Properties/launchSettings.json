@@ -1,7 +1,15 @@
 ﻿{
   "$schema": "https://json.schemastore.org/launchsettings.json",
   "profiles": {
-    "Gateway": {
+    "Gateway (Console)": {
+      "commandName": "Project",
+      "commandLineArgs": "--console",
+      "dotnetRunMessages": true,
+      "environmentVariables": {
+        "DOTNET_ENVIRONMENT": "Development"
+      }
+    },
+    "Gateway (Tray)": {
       "commandName": "Project",
       "dotnetRunMessages": true,
       "environmentVariables": {
