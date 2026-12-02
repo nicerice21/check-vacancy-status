@@ -1,0 +1,135 @@
+name: Release Gateway
+
+# タグを push すると、ゲートウェイの自己完結型シングル EXE をビルドし、
+# GitHub Release に添付する。
+#   git tag v1.0.0 && git push origin v1.0.0
+#   git tag gateway-v1.0.0 && git push origin gateway-v1.0.0
+on:
+  push:
+    tags:
+      - "v*"
+      - "gateway-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Gateway release
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Resolve version
+        id: version
+        shell: pwsh
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          $tag = $env:TAG_NAME
+          if ($tag -like 'gateway-v*') {
+            $version = $tag.Substring('gateway-v'.Length)
+          }
+          elseif ($tag -like 'v*') {
+            $version = $tag.Substring(1)
+          }
+          else {
+            throw "タグ '$tag' を解釈できません。'v1.2.3' または 'gateway-v1.2.3' の形式で付けてください。"
+          }
+
+          if ($version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$') {
+            throw "タグ '$tag' のバージョン '$version' が SemVer（例: 1.2.3 / 1.2.3-beta.1）ではありません。"
+          }
+
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "リリース バージョン: $version"
+
+      - name: Test
+        run: dotnet test VacancyMonitor.sln --configuration Release
+
+      - name: Publish
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          dotnet publish gateway/Gateway.csproj `
+            --configuration Release `
+            -p:PublishProfile=win-x64 `
+            "-p:Version=$env:VERSION" `
+            --output release
+
+          if (-not (Test-Path release/Gateway.exe)) {
+            throw "release/Gateway.exe が生成されませんでした。"
+          }
+
+      - name: Package
+        id: package
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $name = "Gateway-$env:VERSION-win-x64"
+          "name=$name" >> $env:GITHUB_OUTPUT
+
+          # 配布に不要なファイルを除く。
+          Remove-Item release/*.pdb -ErrorAction SilentlyContinue
+          Remove-Item release/appsettings.Development.json -ErrorAction SilentlyContinue
+
+          Remove-Item "$name.zip", "$name.zip.sha256" -ErrorAction SilentlyContinue
+          Compress-Archive -Path release/* -DestinationPath "$name.zip"
+
+          $hash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $name.zip" | Set-Content "$name.zip.sha256" -Encoding ascii
+
+          Write-Host "作成: $name.zip"
+          Get-ChildItem "$name.zip", "$name.zip.sha256" | Select-Object Name, Length
+
+      - name: Create release notes
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          @"
+          ## 空室状態監視ゲートウェイ v$env:VERSION
+
+          MONOSTICK のシリアル出力を Azure Functions へ転送する Windows 用ゲートウェイです。
+          タスクトレイに常駐し、.NET ランタイムのインストールは不要です。
+
+          ### 使い方
+
+          1. ``Gateway-$env:VERSION-win-x64.zip`` を展開します。
+          2. ``appsettings.json`` を編集します。
+             - ``Azure:IngestUrl`` … デプロイした Functions の ``/api/ingest`` URL
+             - ``Azure:ApiKey`` … ingest 用 API キー
+             - ``Serial:PortName`` … 空欄なら MONOSTICK（FTDI）を自動検出
+          3. ``Gateway.exe`` を実行します。タスクトレイに常駐します。
+
+          ### 自動起動
+
+          スタートアップにショートカットを置くか、Windows サービスとして登録してください。
+          スクリプトと詳細はリポジトリの ``gateway/README.md`` を参照してください。
+
+          ### 添付ファイル
+
+          - ``Gateway-$env:VERSION-win-x64.zip`` … ゲートウェイ本体（``Gateway.exe`` + ``appsettings.json``）
+          - ``Gateway-$env:VERSION-win-x64.zip.sha256`` … SHA-256 チェックサム
+          "@ | Set-Content release-notes.md -Encoding utf8
+
+      - name: Create GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+          PACKAGE: ${{ steps.package.outputs.name }}
+        run: |
+          gh release create $env:TAG_NAME `
+            --title "ゲートウェイ v$env:VERSION" `
+            --notes-file release-notes.md `
+            "$env:PACKAGE.zip" "$env:PACKAGE.zip.sha256"

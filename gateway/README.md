@@ -162,6 +162,27 @@ publish 済みの `Gateway.exe` をサービスとして登録する。サービ
 
 ## 配布
 
+### GitHub Releases（タグ push）
+
+`v*` または `gateway-v*` 形式のタグを push すると、GitHub Actions
+（`.github/workflows/release-gateway.yml`）がテスト・publish を実行し、
+`Gateway-<version>-win-x64.zip`（`Gateway.exe` + `appsettings.json`）と
+SHA-256 チェックサムを添付した Release を作成する。
+
+```powershell
+git tag v1.0.0
+git push origin v1.0.0
+
+# コンポーネント名を付けたタグでもよい
+git tag gateway-v1.0.0
+git push origin gateway-v1.0.0
+```
+
+タグは `main` のリリース対象コミットに付ける。バージョンは
+`1.2.3` / `1.2.3-beta.1` のような SemVer とする。
+
+### ローカルで publish
+
 ```powershell
 dotnet publish -p:PublishProfile=win-x64
 ```

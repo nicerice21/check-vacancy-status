@@ -56,6 +56,7 @@ npx http-server web -p 8080
 
 - CI（`.github/workflows/ci.yml`）: ゲートウェイのテストと Functions の構文・import・テストを実行。
 - デプロイ（`.github/workflows/deploy.yml`）: Bicep でインフラ（Functions / Cosmos DB / SWA）を構築し、アプリをデプロイ（手動実行）。詳細は `infra/README.md` を参照。
+- リリース（`.github/workflows/release-gateway.yml`）: `v*` / `gateway-v*` タグの push でゲートウェイの単一 EXE をビルドし、GitHub Release に添付する。
 
 ## 子機
 
