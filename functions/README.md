@@ -22,6 +22,7 @@
 | `db.py`             | Cosmos DB クライアント（3 コンテナ）     |
 | `service.py`        | 状態変化判定・検証など純粋ロジック       |
 | `setup_cosmos.py`   | DB/コンテナ作成スクリプト                |
+| `scripts/smoke_cosmos.py` | Cosmos DB との疎通・一連の動作確認 |
 | `tests/`            | `service` の単体テスト（pytest）         |
 
 ## 環境変数
@@ -60,3 +61,35 @@ python -m pytest tests -q
 
 Cosmos DB に依存しない `service.py` のロジック（状態変化判定・入力検証・CSV 整形）を
 フェイクストアで検証する。
+
+## ローカルで Cosmos DB エミュレーターを使う
+
+Docker でエミュレーターを起動し、実際の Cosmos DB に対して疎通・一連の動作を
+確認できる。パーティション数が少ないとコンテナ作成時に 503（high demand）が
+出るため、`AZURE_COSMOS_EMULATOR_PARTITION_COUNT=10` を指定する。
+
+```powershell
+docker run -d --name cosmos-emulator `
+  -p 8081:8081 -p 10251:10251 -p 10252:10252 -p 10253:10253 -p 10254:10254 `
+  -m 4g --cpus=4 `
+  -e AZURE_COSMOS_EMULATOR_PARTITION_COUNT=10 `
+  -e AZURE_COSMOS_EMULATOR_ENABLE_DATA_PERSISTENCE=false `
+  -e AZURE_COSMOS_EMULATOR_IP_ADDRESS_OVERRIDE=127.0.0.1 `
+  mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:latest
+```
+
+エミュレーターの接続文字列（既知のマスターキー）:
+
+```
+AccountEndpoint=https://localhost:8081/;AccountKey=C2y6yDjf5/R+ob0N8A7Cgv30VRDJIWEHLM+4QDU5DE2nQ9nDuVTqobD4b8mGGyPMbIZnqyMsEcaGQy67XIw/Jw==;
+```
+
+起動完了後（ログに `Started N/N partitions` が出るまで待つ）に実行する。
+
+```powershell
+# DB とコンテナを作成（TTL 設定込み）
+python setup_cosmos.py "<connection-string>"
+
+# 疎通・一連の動作を確認
+python scripts/smoke_cosmos.py "<connection-string>"
+```
