@@ -1,0 +1,167 @@
+:root {
+  --color-vacant: #1565c0;
+  --color-occupied: #c62828;
+  --color-unknown: #616161;
+  --color-ok: #2e7d32;
+  --color-warning: #f9a825;
+  --color-danger: #c62828;
+  --color-text: #212121;
+  --color-muted: #616161;
+  --color-border: #e0e0e0;
+  --color-bg: #fafafa;
+  --radius: 12px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 24px 16px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    "Hiragino Sans",
+    "Noto Sans JP",
+    sans-serif;
+}
+
+.page {
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.page--narrow {
+  max-width: 640px;
+}
+
+.page-title {
+  margin: 0 0 16px;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+/* 一般利用者向け: 状態カード */
+.state-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  border-radius: var(--radius);
+  background: var(--color-unknown);
+  color: #fff;
+  font-size: clamp(2.5rem, 12vw, 5rem);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  transition: background-color 0.2s ease;
+}
+
+.state-card[data-state="vacant"] {
+  background: var(--color-vacant);
+}
+
+.state-card[data-state="occupied"] {
+  background: var(--color-occupied);
+}
+
+.state-card[data-state="unknown"] {
+  background: var(--color-unknown);
+}
+
+.meta {
+  margin: 16px 0 0;
+  text-align: center;
+  color: var(--color-muted);
+}
+
+.error {
+  margin: 8px 0 0;
+  text-align: center;
+  color: var(--color-danger);
+}
+
+/* 管理ダッシュボード */
+.dashboard {
+  display: grid;
+  gap: 16px;
+}
+
+.panel {
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.panel h2 {
+  margin: 0 0 12px;
+  font-size: 1rem;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--color-unknown);
+}
+
+.badge[data-variant="vacant"] {
+  background: var(--color-vacant);
+}
+
+.badge[data-variant="occupied"],
+.badge[data-variant="danger"] {
+  background: var(--color-danger);
+}
+
+.badge[data-variant="ok"] {
+  background: var(--color-ok);
+}
+
+.badge[data-variant="warning"] {
+  background: var(--color-warning);
+  color: #212121;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 8px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  font-size: 0.9rem;
+}
+
+.chart-container {
+  position: relative;
+  min-height: 240px;
+}
+
+@media (max-width: 768px) {
+  body {
+    padding: 16px 12px;
+  }
+
+  .state-card {
+    min-height: 180px;
+  }
+}

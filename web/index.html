@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>空室状況</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <script src="js/config.js" defer></script>
+    <script src="js/state.js" defer></script>
+  </head>
+  <body>
+    <main class="page page--narrow">
+      <h1 class="page-title">空室状況</h1>
+
+      <section id="state-card" class="state-card" data-state="unknown" aria-live="polite">
+        <span id="state-text">状態不明</span>
+      </section>
+
+      <p class="meta">
+        <span id="room-name">-</span> ／ 更新 <time id="updated-at">-</time>
+      </p>
+
+      <p id="error-message" class="error" hidden>取得できません</p>
+    </main>
+  </body>
+</html>
