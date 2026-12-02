@@ -128,8 +128,11 @@ owner ID と repo ID は GitHub API から取得する。
 ```powershell
 $OwnerId = gh api "users/$Owner" --jq '.id'
 $RepoId  = gh api "repos/$Repo" --jq '.id'
-$Subject = "repo:$Owner@$OwnerId/$RepoName@$RepoId:ref:refs/heads/main"
+$Subject = "repo:${Owner}@${OwnerId}/${RepoName}@${RepoId}:ref:refs/heads/main"
 ```
+
+> PowerShell の文字列内では `$RepoId:ref` の `:` が変数名の区切りと解釈され、
+> `$RepoId` と `ref:refs` が消える。必ず `${RepoId}` のように波括弧で囲む。
 
 > 実際に発行される subject は、Actions の `azure/login` ログの
 > `subject claim - ...` で確認できる。ここの値と一致しないと
@@ -189,6 +192,11 @@ gh secret set AZURE_RESOURCE_GROUP --body $ResourceGroup
 ```powershell
 az ad app federated-credential list --id $AppObjectId -o table
 az role assignment list --assignee $ClientId --all -o table
+
+# 登録された subject が組み立てた値と一致するか確認する
+$Registered = az ad app federated-credential list `
+  --id $AppObjectId --query "[?name=='github-main'].subject" -o tsv
+if ($Registered -ne $Subject) { Write-Error "subject 不一致: $Registered" }
 ```
 
 Actions → **Deploy** を実行し、`azure/login` が成功することを確認する。
@@ -250,6 +258,7 @@ az ad app federated-credential delete `
 | 症状 | 原因と対処 |
 | --- | --- |
 | `AADSTS700213: No matching federated identity record found` | `subject` の不一致。ログの `subject claim` をそのまま使う。数値 ID の有無を確認 |
+| subject が `...check-vacancy-status@/heads/main` のように欠ける | PowerShell の文字列補間で `$RepoId:ref` の `:` が変数名として解釈されている。`${RepoId}` を使う |
 | `AADSTS70021`（一致するフェデレーション ID がない） | `issuer` / `audiences` の誤り。`https://token.actions.githubusercontent.com` と `api://AzureADTokenExchange` は固定 |
 | `az group create` が 403 | ロールがリソースグループスコープのみ。RG を事前作成するか、サブスクリプションスコープに変更 |
 | フェデレーション資格情報の操作が失敗 | `--id` に `appId`（クライアント ID）を渡している。`az ad app show --query id` のオブジェクト ID を使う |
