@@ -6,7 +6,8 @@ namespace Gateway;
 
 /// <summary>
 /// MONOSTICK のシリアル出力を受信し、解析できたパケットをキューへ流す。
-/// シリアルが切断された場合は 5 秒待って再接続する。
+/// ポート未設定時は FTDI（MONOSTICK）を自動検出し、Bluetooth 等の
+/// 関係のないポートを開かないようにする。切断時は 5 秒待って再接続する。
 /// </summary>
 public sealed class SerialReceiver : BackgroundService
 {
@@ -33,9 +34,17 @@ public sealed class SerialReceiver : BackgroundService
         {
             try
             {
-                using var port = OpenPort();
+                var portName = ResolvePortName();
+                if (portName is null)
+                {
+                    // ポートが決まるまで 5 秒ごとに再試行する。
+                    await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
+                    continue;
+                }
+
+                using var port = OpenPort(portName);
                 port.Open();
-                _logger.LogInformation("シリアルポート {Port} を開きました。", _options.Serial.PortName);
+                _logger.LogInformation("シリアルポート {Port} を開きました。", portName);
 
                 while (!stoppingToken.IsCancellationRequested)
                 {
@@ -78,8 +87,48 @@ public sealed class SerialReceiver : BackgroundService
         }
     }
 
-    private SerialPort OpenPort()
-        => new(_options.Serial.PortName, _options.Serial.BaudRate, Parity.None, 8, StopBits.One)
+    /// <summary>
+    /// 使用する COM ポートを決める。設定が優先で、未設定なら MONOSTICK を自動検出する。
+    /// </summary>
+    private string? ResolvePortName()
+    {
+        var configured = _options.Serial.PortName;
+
+        if (!string.IsNullOrWhiteSpace(configured))
+        {
+            if (IsAvailable(configured))
+            {
+                return configured;
+            }
+
+            _logger.LogError(
+                "指定されたシリアルポート {Port} が見つかりません。利用可能なポート: {Ports}",
+                configured,
+                string.Join(", ", SerialPort.GetPortNames()));
+            return null;
+        }
+
+        if (_options.Serial.AutoDetect)
+        {
+            var detected = SerialPortLocator.FindMonostickPort();
+            if (detected is not null)
+            {
+                _logger.LogInformation("MONOSTICK（FTDI）を自動検出しました: {Port}", detected);
+                return detected;
+            }
+        }
+
+        _logger.LogError(
+            "シリアルポートが未設定で、MONOSTICK も自動検出できませんでした。Serial:PortName を設定してください。利用可能なポート: {Ports}",
+            string.Join(", ", SerialPort.GetPortNames()));
+        return null;
+    }
+
+    private static bool IsAvailable(string portName)
+        => SerialPort.GetPortNames().Any(p => string.Equals(p, portName, StringComparison.OrdinalIgnoreCase));
+
+    private SerialPort OpenPort(string portName)
+        => new(portName, _options.Serial.BaudRate, Parity.None, 8, StopBits.One)
         {
             NewLine = "\r\n",
             ReadTimeout = 1000,

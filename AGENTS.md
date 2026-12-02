@@ -6,7 +6,7 @@ Repository for a vacancy-monitoring system (空室状態監視システム) buil
 
 | Directory    | Stack                          | State                                                              |
 | ------------ | ------------------------------ | ------------------------------------------------------------------ |
-| `gateway/`   | .NET 10 / C# worker service    | Serial receiver, ingest client, retry/buffer, Windows service, file log; unit-tested |
+| `gateway/`   | .NET 10 / C# worker service    | Serial receiver (MONOSTICK auto-detect), ingest client, retry/buffer, Windows service, file log; unit-tested |
 | `functions/` | Azure Functions (Python 3.12)  | ingest/state/history/telemetry/export を実装（Cosmos DB 永続化）    |
 | `web/`       | Static HTML/CSS/JS, Chart.js   | Status polling + admin dashboard（API 接続先は `js/config.js`）     |
 
