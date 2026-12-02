@@ -31,3 +31,7 @@ gateway.log
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Playwright MCP の作業ファイル
+.playwright-mcp/
+
