@@ -26,6 +26,9 @@ buffer.jsonl
 gateway.log
 *.log
 
+# リリース ビルドの作業ディレクトリ
+/release/
+
 # エディタ / OS
 .idea/
 .vscode/

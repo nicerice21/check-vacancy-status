@@ -14,6 +14,7 @@ Repository for a vacancy-monitoring system (空室状態監視システム) buil
 - Functions tests: `python -m pytest functions/tests -q`.
 - Functions syntax check: `python -m compileall -q functions`.
 - CI: `.github/workflows/ci.yml`.
+- Release: push a `v*` or `gateway-v*` tag; `.github/workflows/release-gateway.yml` builds the gateway and publishes a GitHub Release.
 
 ## Documentation (in `docs/`, all Japanese)
 
