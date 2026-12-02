@@ -6,9 +6,10 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
-from azure.cosmos import CosmosClient, exceptions
+from azure.cosmos import CosmosClient, PartitionKey, exceptions
 
 CONTAINER_CURRENT_STATE = "current_state"
 CONTAINER_STATE_HISTORY = "state_history"
@@ -17,10 +18,49 @@ CONTAINER_TELEMETRY = "telemetry"
 # 保持期間（30 日）を秒で表現（詳細設計書 §3.1 / 要件定義書 §12）。
 TTL_30_DAYS_SECONDS = 2_592_000
 
+# (コンテナ名, TTL)。current_state は死活判定のため TTL なし。
+CONTAINERS: list[tuple[str, int | None]] = [
+    (CONTAINER_CURRENT_STATE, None),
+    (CONTAINER_STATE_HISTORY, TTL_30_DAYS_SECONDS),
+    (CONTAINER_TELEMETRY, TTL_30_DAYS_SECONDS),
+]
+
+
+def create_database_and_containers(client: CosmosClient, database_name: str) -> None:
+    """データベースと 3 コンテナを冪等に作成する（詳細設計書 §3.1）。
+
+    Cosmos DB エミュレーターは起動直後などに ServiceUnavailable（503）を
+    返すことがあるため、少し待ってリトライする。
+    """
+    database = client.create_database_if_not_exists(database_name)
+    for name, ttl in CONTAINERS:
+        kwargs = {"default_ttl": ttl} if ttl is not None else {}
+        for _ in range(5):
+            try:
+                database.create_container_if_not_exists(
+                    id=name,
+                    partition_key=PartitionKey(path="/room_id"),
+                    **kwargs,
+                )
+                break
+            except exceptions.CosmosHttpResponseError:
+                time.sleep(2)
+        else:
+            raise RuntimeError(f"container '{name}' を作成できませんでした。")
+
 
 class CosmosStore:
-    def __init__(self, connection_string: str, database_name: str) -> None:
-        client = CosmosClient.from_connection_string(connection_string)
+    def __init__(
+        self,
+        connection_string: str,
+        database_name: str,
+        *,
+        connection_verify: bool = True,
+    ) -> None:
+        client = CosmosClient.from_connection_string(
+            connection_string,
+            connection_verify=connection_verify,
+        )
         database = client.get_database_client(database_name)
         self._current_state = database.get_container_client(CONTAINER_CURRENT_STATE)
         self._state_history = database.get_container_client(CONTAINER_STATE_HISTORY)
