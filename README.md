@@ -17,6 +17,7 @@ Azure 経由で部屋の空室/使用中を Web に表示するシステム。
 gateway/     PC 常駐ソフト（.NET 10 / C#）
 functions/   Azure Functions（Python、受信・照会 API）
 web/         Static Web Apps（素の HTML/CSS/JS）
+infra/       Azure インフラ定義（Bicep）
 docs/        設計ドキュメント（日本語）
 ```
 
@@ -51,7 +52,7 @@ npx http-server web -p 8080
 各コンポーネントの詳細は `gateway/README.md`、`functions/README.md`、
 `web/README.md` を参照。
 
-## CI
+## CI / デプロイ
 
-GitHub Actions（`.github/workflows/ci.yml`）でゲートウェイのテストと
-Functions の構文チェックを実行する。
+- CI（`.github/workflows/ci.yml`）: ゲートウェイのテストと Functions の構文・import・テストを実行。
+- デプロイ（`.github/workflows/deploy.yml`）: Bicep でインフラ（Functions / Cosmos DB / SWA）を構築し、アプリをデプロイ（手動実行）。詳細は `infra/README.md` を参照。

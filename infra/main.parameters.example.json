@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "location": {
+      "value": "eastasia"
+    },
+    "staticWebAppLocation": {
+      "value": "eastasia"
+    },
+    "namePrefix": {
+      "value": "vacancy"
+    },
+    "gatewayApiKey": {
+      "value": "<生成したランダム文字列を設定する>"
+    },
+    "databaseName": {
+      "value": "vacancy-db"
+    }
+  }
+}

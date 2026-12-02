@@ -15,6 +15,9 @@ venv/
 # Azure Functions のローカル設定（秘密情報を含むためコミットしない）
 functions/local.settings.json
 
+# Bicep のビルド生成物
+infra/main.json
+
 # Node.js（Static Web Apps CLI 等）
 node_modules/
 
