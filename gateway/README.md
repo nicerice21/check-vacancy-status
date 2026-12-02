@@ -18,6 +18,7 @@ MONOSTICK のシリアル出力（アスキー形式）を受信・解析し、A
 | `IngestClient.cs`     | ingest API への HTTP クライアント                |
 | `FileLoggerProvider.cs` | ファイルログ（`gateway.log`）                  |
 | `scripts/install-service.ps1` | Windows サービス登録スクリプト           |
+| `scripts/capture-serial.ps1` | シリアル出力のキャプチャ（診断用）      |
 | `tests/Gateway.Tests` | `TweliteParser` / ファイルログの単体テスト       |
 
 ## ビルド・テスト
@@ -43,6 +44,29 @@ $env:Azure__IngestUrl = "https://<functions-host>/api/ingest"
 $env:Azure__ApiKey = "<GATEWAY_API_KEY>"
 dotnet run
 ```
+
+## 実機での確認（MONOSTICK）
+
+1. MONOSTICK に **App_Wings（親機アプリ）** を書き込む。別のアプリが入っていると
+   受信パケットが `0x01`（任意データ）形式で出力され、`0x81` パーサでは解釈できない。
+2. デバイスマネージャーで COM ポートを確認する（FTDI の「USB Serial Port」）。
+3. シリアル出力をそのまま確認する。
+
+```powershell
+.\scripts\capture-serial.ps1 -PortName COM9 -Seconds 20
+```
+
+App_Wings が正しく動作していれば `:78811501...` のような `0x81` パケットが流れる。
+
+実測例（COM9・子機 LID 未設定 `0x78`）:
+
+```
+:78811501AB820124C0000C17000BF31C8000410C2407CFDB   # 空室・定期送信
+:78811501AE820124C0000E33000BF41C0101420D2407D133   # 使用中・変化通知
+```
+
+- 電源電圧: 3059〜3060 mV
+- DI1 の変化（空室↔使用中）を確認済み
 
 ## ログ
 
