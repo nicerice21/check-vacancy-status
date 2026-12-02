@@ -85,6 +85,66 @@ body {
   color: var(--color-danger);
 }
 
+.note {
+  margin: 8px 0 0;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+
+.button {
+  display: inline-block;
+  padding: 8px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--color-text);
+  font-size: 0.9rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--color-bg);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.period {
+  display: inline-flex;
+  margin: 8px 0;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.period__button {
+  padding: 6px 14px;
+  border: 0;
+  background: #fff;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.period__button + .period__button {
+  border-left: 1px solid var(--color-border);
+}
+
+.period__button.is-active {
+  background: var(--color-vacant);
+  color: #fff;
+}
+
 /* 管理ダッシュボード */
 .dashboard {
   display: grid;
