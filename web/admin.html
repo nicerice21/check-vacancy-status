@@ -11,60 +11,79 @@
   </head>
   <body>
     <main class="page">
-      <div class="panel-header">
+      <section id="access-denied" class="panel" hidden>
         <h1 class="page-title">管理ダッシュボード</h1>
-        <span id="state-badge" class="badge" data-variant="unknown">状態不明</span>
-      </div>
+        <p>アクセスできません。URL に <code>?key=...</code> を付加してください。</p>
+      </section>
 
-      <div class="dashboard">
-        <section class="panel">
-          <h2>① 現在状態</h2>
-          <p><span id="current-room">-</span> <span id="current-updated-at">-</span></p>
-        </section>
+      <div id="dashboard" hidden>
+        <div class="panel-header">
+          <h1 class="page-title">管理ダッシュボード</h1>
+          <span id="state-badge" class="badge" data-variant="unknown">状態不明</span>
+        </div>
 
-        <section class="panel">
-          <h2>② 電池残量（電源電圧）</h2>
-          <p>
-            現在値：<strong id="battery-value">-</strong>
-            <span id="battery-badge" class="badge" data-variant="unknown">不明</span>
-          </p>
-          <div class="chart-container">
-            <canvas id="battery-chart" aria-label="電池残量の時系列グラフ"></canvas>
-          </div>
-        </section>
+        <div class="dashboard">
+          <section class="panel">
+            <h2>① 現在状態</h2>
+            <p><span id="current-room">-</span> <span id="current-updated-at">-</span></p>
+          </section>
 
-        <section class="panel">
-          <h2>③ 状態変化履歴</h2>
-          <table class="table">
-            <thead>
-              <tr>
-                <th scope="col">時刻</th>
-                <th scope="col">状態</th>
-              </tr>
-            </thead>
-            <tbody id="history-body">
-              <tr>
-                <td colspan="2">データがありません</td>
-              </tr>
-            </tbody>
-          </table>
-        </section>
+          <section class="panel">
+            <h2>② 電池残量（電源電圧）</h2>
+            <p>
+              現在値：<strong id="battery-value">-</strong>
+              <span id="battery-badge" class="badge" data-variant="unknown">不明</span>
+            </p>
+            <p id="battery-estimate" class="note"></p>
 
-        <section class="panel">
-          <h2>④ 死活監視</h2>
-          <p>
-            最終受信：<span id="last-received">-</span>
-            <span id="alive-badge" class="badge" data-variant="unknown">不明</span>
-          </p>
-        </section>
+            <div class="period" role="group" aria-label="表示期間">
+              <button type="button" class="period__button is-active" data-hours="24">24時間</button>
+              <button type="button" class="period__button" data-hours="168">7日</button>
+              <button type="button" class="period__button" data-hours="720">30日</button>
+            </div>
 
-        <section class="panel">
-          <h2>⑤ エクスポート</h2>
-          <p class="meta">
-            <!-- TODO: room_id / hours / format を指定して /api/export を開くボタンを追加する。 -->
-            エクスポート機能は実装フェーズで追加します。
-          </p>
-        </section>
+            <div class="chart-container">
+              <canvas id="battery-chart" aria-label="電池残量の時系列グラフ"></canvas>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h2>③ 状態変化履歴</h2>
+            <table class="table">
+              <thead>
+                <tr>
+                  <th scope="col">時刻</th>
+                  <th scope="col">状態</th>
+                </tr>
+              </thead>
+              <tbody id="history-body">
+                <tr>
+                  <td colspan="2">データがありません</td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="actions">
+              <button id="history-more" type="button" class="button">もっと見る</button>
+            </p>
+          </section>
+
+          <section class="panel">
+            <h2>④ 死活監視</h2>
+            <p>
+              最終受信：<span id="last-received">-</span>
+              <span id="alive-badge" class="badge" data-variant="unknown">不明</span>
+            </p>
+          </section>
+
+          <section class="panel">
+            <h2>⑤ エクスポート</h2>
+            <p class="note">選択中の期間（24時間 / 7日 / 30日）のテレメトリを出力します。</p>
+            <p class="actions">
+              <a id="export-csv" class="button" href="#" download>CSV</a>
+              <a id="export-json" class="button" href="#" download>JSON</a>
+            </p>
+          </section>
+        </div>
       </div>
     </main>
   </body>
