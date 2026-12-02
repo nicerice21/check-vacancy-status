@@ -3,6 +3,17 @@ using Gateway;
 
 var builder = Host.CreateApplicationBuilder(args);
 
+// Windows サービスとして実行された場合のライフタイム設定（§5.6）。
+// コンソール実行時はそのまま動作する。
+if (OperatingSystem.IsWindows())
+{
+    builder.Services.AddWindowsService(options => options.ServiceName = "VacancyGateway");
+}
+
+// 標準出力に加えてファイルへもログを出力する（§5.6）。
+var logPath = builder.Configuration["FileLogPath"] ?? "gateway.log";
+builder.Logging.AddProvider(new FileLoggerProvider(logPath));
+
 // 設定（appsettings.json / 環境変数 / ユーザーシークレット）をバインドする。
 builder.Services.Configure<GatewayOptions>(builder.Configuration);
 

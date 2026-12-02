@@ -16,7 +16,9 @@ MONOSTICK のシリアル出力（アスキー形式）を受信・解析し、A
 | `IngestSender.cs`     | キュー → ingest 送信（リトライ・退避）           |
 | `BufferStore.cs`      | 送信失敗時の `buffer.jsonl` 退避・再送           |
 | `IngestClient.cs`     | ingest API への HTTP クライアント                |
-| `tests/Gateway.Tests` | `TweliteParser` の単体テスト                     |
+| `FileLoggerProvider.cs` | ファイルログ（`gateway.log`）                  |
+| `scripts/install-service.ps1` | Windows サービス登録スクリプト           |
+| `tests/Gateway.Tests` | `TweliteParser` / ファイルログの単体テスト       |
 
 ## ビルド・テスト
 
@@ -42,7 +44,45 @@ $env:Azure__ApiKey = "<GATEWAY_API_KEY>"
 dotnet run
 ```
 
+## ログ
+
+標準出力に加えて、実行ディレクトリの `gateway.log` に追記する。出力先は
+`FileLogPath`（環境変数 `FileLogPath`）で変更できる。
+
+```powershell
+$env:FileLogPath = "C:\Logs\gateway.log"
+```
+
+受信パケット・送信結果・エラー（シリアル切断、ingest 失敗など）を記録する。
+
+## 自動起動
+
+### Windows サービス（推奨）
+
+管理者権限の PowerShell で、publish 済みの `Gateway.exe` をサービスとして登録する。
+
+```powershell
+# 事前に「配布」の publish を実行しておく
+.\scripts\install-service.ps1
+
+# 削除する場合
+.\scripts\install-service.ps1 -Uninstall
+```
+
+サービス名は `VacancyGateway`。`Program.cs` の `AddWindowsService` と対応している。
+
+### タスク スケジューラ
+
+サービス化しない場合は、タスク スケジューラで「ログオン時に `Gateway.exe` を
+起動」するタスクを登録する。
+
 ## 配布
+
+```powershell
+dotnet publish -p:PublishProfile=win-x64
+```
+
+または従来どおりコマンドで指定する場合:
 
 ```powershell
 dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
