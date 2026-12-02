@@ -68,6 +68,189 @@ GitHub Actions（`.github/workflows/deploy.yml`）でインフラとアプリを
 - `web/js/config.js` の `apiBase` を Functions の URL に置換
 - Cosmos DB のリージョンは入力 `cosmosLocation`（既定 `australiaeast`）で指定
 
-> 注: OIDC は「アプリ登録 + フェデレーション資格情報
-> （`repo:<owner>/<repo>:ref:refs/heads/main`）」と、リソースグループへの
-> Contributor ロール付与で設定する。
+> 注: OIDC は「アプリ登録 + フェデレーション資格情報」と、リソースグループへの
+> Contributor ロール付与で設定する。具体的な手順は次節を参照。
+
+## OIDC 用サービスプリンシパルの設定（PowerShell）
+
+GitHub Actions から Azure へは OIDC（シークレットレス）でログインする。
+初回のみ、以下を PowerShell で実行して「アプリ登録 + サービスプリンシパル +
+フェデレーション資格情報 + ロール割り当て」を作成する。
+
+### 前提
+
+- Azure CLI（`az`）と GitHub CLI（`gh`）にログイン済みであること
+- アプリ登録を作成できる権限（Application Administrator など）と、
+  ロールを割り当てできる権限（Owner / User Access Administrator）があること
+- PowerShell 7 を推奨（`-Encoding utf8NoBOM` を使うため。5.1 の場合は §5 の注記を参照）
+
+### 1. 変数
+
+```powershell
+$SubscriptionId = az account show --query id -o tsv
+$TenantId       = az account show --query tenantId -o tsv
+$ResourceGroup  = "rg-vacancy"
+$Repo           = "nicerice21/check-vacancy-status"
+$AppName        = "vacancy-github-oidc"
+$Owner, $RepoName = $Repo -split "/"
+```
+
+### 2. リソースグループ
+
+ワークフロー内の `az group create` が成功するよう、先に作成しておく。
+
+```powershell
+az group create --name $ResourceGroup --location eastasia
+```
+
+### 3. アプリ登録 + サービスプリンシパル
+
+```powershell
+$ClientId    = az ad app create --display-name $AppName --query appId -o tsv
+$AppObjectId = az ad app show --id $ClientId --query id -o tsv
+az ad sp create --id $ClientId --output none
+```
+
+`$ClientId` が `AZURE_CLIENT_ID` に設定する値。`$AppObjectId` はフェデレーション
+資格情報の操作に使う **オブジェクト ID** で、Secret には不要（`appId` と混同しない）。
+
+### 4. subject（イミュータブル形式）の組み立て
+
+GitHub は 2026-07-15 以降に作成・改名・移転されたリポジトリに対して、owner / repo の
+数値 ID を含むイミュータブルな subject を発行する。
+
+```text
+repo:<owner>@<owner_id>/<repo>@<repo_id>:ref:refs/heads/main
+```
+
+owner ID と repo ID は GitHub API から取得する。
+
+```powershell
+$OwnerId = gh api "users/$Owner" --jq '.id'
+$RepoId  = gh api "repos/$Repo" --jq '.id'
+$Subject = "repo:$Owner@$OwnerId/$RepoName@$RepoId:ref:refs/heads/main"
+```
+
+> 実際に発行される subject は、Actions の `azure/login` ログの
+> `subject claim - ...` で確認できる。ここの値と一致しないと
+> `AADSTS700213: No matching federated identity record found` になる。
+
+### 5. フェデレーション資格情報の作成
+
+```powershell
+$Credential = [ordered]@{
+  name      = "github-main"
+  issuer    = "https://token.actions.githubusercontent.com"
+  subject   = $Subject
+  audiences = @("api://AzureADTokenExchange")
+} | ConvertTo-Json -Depth 5
+
+$CredentialPath = Join-Path $env:TEMP "github-main-fic.json"
+Set-Content -Path $CredentialPath -Value $Credential -Encoding utf8NoBOM
+
+az ad app federated-credential create `
+  --id $AppObjectId `
+  --parameters "@$CredentialPath"
+```
+
+> PowerShell 5.1 には `utf8NoBOM` がないため、BOM 無しで書き出す。
+>
+> ```powershell
+> [System.IO.File]::WriteAllText(
+>   $CredentialPath, $Credential, (New-Object System.Text.UTF8Encoding($false)))
+> ```
+
+GitHub Environments を使う場合の subject は
+`repo:<owner>@<owner_id>/<repo>@<repo_id>:environment:<name>` になる。
+
+### 6. ロール割り当て
+
+```powershell
+az role assignment create `
+  --assignee $ClientId `
+  --role Contributor `
+  --scope "/subscriptions/$SubscriptionId/resourceGroups/$ResourceGroup"
+```
+
+リソースグループの作成もワークフローに任せる場合は、サブスクリプションスコープに
+Contributor を付与する（権限は広くなる）。
+
+### 7. GitHub Secrets の登録
+
+```powershell
+gh secret set AZURE_CLIENT_ID --body $ClientId
+gh secret set AZURE_TENANT_ID --body $TenantId
+gh secret set AZURE_SUBSCRIPTION_ID --body $SubscriptionId
+gh secret set AZURE_RESOURCE_GROUP --body $ResourceGroup
+```
+
+### 8. 確認
+
+```powershell
+az ad app federated-credential list --id $AppObjectId -o table
+az role assignment list --assignee $ClientId --all -o table
+```
+
+Actions → **Deploy** を実行し、`azure/login` が成功することを確認する。
+OIDC はシークレットレスなため、ローカルから `az login --service-principal` での
+事前確認はできない。
+
+### 既存の資格情報をイミュータブル subject に更新する場合
+
+旧形式（`repo:<owner>/<repo>:ref:refs/heads/main`）で作成済みの場合は、
+subject を更新する。以下は §1・§4 の変数（`$AppName`, `$Subject` など）を
+設定済みの前提。`--federated-credential-id` には資格情報の名前を指定する。
+
+```powershell
+$ClientId    = az ad app list --display-name $AppName --query "[0].appId" -o tsv
+$AppObjectId = az ad app show --id $ClientId --query id -o tsv
+
+$UpdatedCredential = [ordered]@{
+  name      = "github-main"
+  issuer    = "https://token.actions.githubusercontent.com"
+  subject   = $Subject
+  audiences = @("api://AzureADTokenExchange")
+} | ConvertTo-Json -Depth 5
+
+$UpdatedCredentialPath = Join-Path $env:TEMP "github-main-fic.json"
+Set-Content -Path $UpdatedCredentialPath -Value $UpdatedCredential -Encoding utf8NoBOM
+
+az ad app federated-credential update `
+  --id $AppObjectId `
+  --federated-credential-id "github-main" `
+  --parameters "@$UpdatedCredentialPath"
+```
+
+ダウンタイムを避ける場合は、別名で新規作成 → ワークフローで動作確認 →
+旧資格情報を削除の順で行う（同じ名前では作成できないため別名にする）。
+
+```powershell
+$NewCredential = [ordered]@{
+  name      = "github-main-immutable"
+  issuer    = "https://token.actions.githubusercontent.com"
+  subject   = $Subject
+  audiences = @("api://AzureADTokenExchange")
+} | ConvertTo-Json -Depth 5
+
+$NewCredentialPath = Join-Path $env:TEMP "github-main-immutable-fic.json"
+Set-Content -Path $NewCredentialPath -Value $NewCredential -Encoding utf8NoBOM
+
+az ad app federated-credential create `
+  --id $AppObjectId `
+  --parameters "@$NewCredentialPath"
+
+# ワークフローが成功したら旧資格情報を削除
+az ad app federated-credential delete `
+  --id $AppObjectId `
+  --federated-credential-id "github-main"
+```
+
+### トラブルシューティング
+
+| 症状 | 原因と対処 |
+| --- | --- |
+| `AADSTS700213: No matching federated identity record found` | `subject` の不一致。ログの `subject claim` をそのまま使う。数値 ID の有無を確認 |
+| `AADSTS70021`（一致するフェデレーション ID がない） | `issuer` / `audiences` の誤り。`https://token.actions.githubusercontent.com` と `api://AzureADTokenExchange` は固定 |
+| `az group create` が 403 | ロールがリソースグループスコープのみ。RG を事前作成するか、サブスクリプションスコープに変更 |
+| フェデレーション資格情報の操作が失敗 | `--id` に `appId`（クライアント ID）を渡している。`az ad app show --query id` のオブジェクト ID を使う |
+| リポジトリ改名・移転後にログインできない | イミュータブル subject なら ID は変わらない。旧形式のままなら subject を更新する |
