@@ -8,6 +8,9 @@
 @description('デプロイ先リージョン（サブスクリプションの許可リージョンに合わせる）')
 param location string = 'eastasia'
 
+@description('Cosmos DB のリージョン（リージョン容量・アクセス制限がある場合は個別に指定する）')
+param cosmosLocation string = location
+
 @description('Static Web Apps のリージョン（Free プランは利用可能リージョンが限定される）')
 param staticWebAppLocation string = 'eastasia'
 
@@ -46,7 +49,7 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
 // --- Cosmos DB（サーバーレス） ----------------------------------------
 resource cosmos 'Microsoft.DocumentDB/databaseAccounts@2024-08-15' = {
   name: cosmosAccountName
-  location: location
+  location: cosmosLocation
   kind: 'GlobalDocumentDB'
   properties: {
     databaseAccountOfferType: 'Standard'
@@ -57,7 +60,7 @@ resource cosmos 'Microsoft.DocumentDB/databaseAccounts@2024-08-15' = {
     ]
     locations: [
       {
-        locationName: location
+        locationName: cosmosLocation
         failoverPriority: 0
         isZoneRedundant: false
       }

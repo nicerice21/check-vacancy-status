@@ -5,6 +5,9 @@
     "location": {
       "value": "eastasia"
     },
+    "cosmosLocation": {
+      "value": "eastasia"
+    },
     "staticWebAppLocation": {
       "value": "eastasia"
     },

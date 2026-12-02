@@ -23,6 +23,10 @@ malaysiawest / australiaeast / indiasouthcentral / eastasia / indonesiacentral
 リージョンがさらに限定されるため、`staticWebAppLocation` を別パラメータにしている
 （既定 `eastasia`）。
 
+Cosmos DB はリージョン容量やサブスクリプションのアクセス制限で作成に失敗する
+ことがある（`ServiceUnavailable: high demand in ...`）。その場合は `cosmosLocation`
+だけを別の許可リージョン（例: `australiaeast`）に変更して再デプロイする。
+
 ## デプロイ（CLI）
 
 ```powershell
@@ -56,7 +60,14 @@ GitHub Actions（`.github/workflows/deploy.yml`）でインフラとアプリを
 | --- | --- |
 | `AZURE_CLIENT_ID` / `AZURE_TENANT_ID` / `AZURE_SUBSCRIPTION_ID` | OIDC 用のサービスプリンシパル情報 |
 | `AZURE_RESOURCE_GROUP` | デプロイ先リソースグループ名（例: `rg-vacancy`） |
-| `AZURE_STATIC_WEB_APPS_API_TOKEN` | Static Web Apps のデプロイトークン（`az staticwebapp secrets list --name <swa> --query properties.apiKey` で取得） |
 
-> 注: ワークフローは未実行のため、初回デプロイ時は手順・シークレットを実環境に
-> 合わせて調整すること。
+ワークフローは以下も自動で行う。
+
+- SWA のデプロイトークンを CLI で取得
+- Functions の CORS に SWA のオリジンを追加
+- `web/js/config.js` の `apiBase` を Functions の URL に置換
+- Cosmos DB のリージョンは入力 `cosmosLocation`（既定 `australiaeast`）で指定
+
+> 注: OIDC は「アプリ登録 + フェデレーション資格情報
+> （`repo:<owner>/<repo>:ref:refs/heads/main`）」と、リソースグループへの
+> Contributor ロール付与で設定する。

@@ -1,12 +1,17 @@
 name: Deploy
 
-# Azure へのデプロイ（手動実行）。初回利用時は infra/README.md のシークレットを設定する。
+# Azure へのデプロイ（手動実行）。OIDC 用のシークレットを設定して実行する。
 on:
   workflow_dispatch:
     inputs:
       gatewayApiKey:
         description: "ingest 用 API キー（空欄なら自動生成）"
         required: false
+        type: string
+      cosmosLocation:
+        description: "Cosmos DB のリージョン（容量不足時は変更する）"
+        required: true
+        default: "australiaeast"
         type: string
 
 permissions:
@@ -42,15 +47,20 @@ jobs:
             --name "$DEPLOY_NAME" \
             --template-file infra/main.bicep \
             --parameters gatewayApiKey="$KEY" \
+            --parameters cosmosLocation="${{ inputs.cosmosLocation }}" \
             --output none
 
-          FUNC_APP=$(az deployment group show \
-            --resource-group "$RG" \
-            --name "$DEPLOY_NAME" \
-            --query properties.outputs.functionsAppName.value \
-            --output tsv)
+          FUNC_APP=$(az deployment group show -g "$RG" -n "$DEPLOY_NAME" \
+            --query properties.outputs.functionsAppName.value -o tsv)
+          SWA_NAME=$(az deployment group show -g "$RG" -n "$DEPLOY_NAME" \
+            --query properties.outputs.staticWebAppName.value -o tsv)
+          FUNC_HOST=$(az functionapp show -g "$RG" -n "$FUNC_APP" --query defaultHostName -o tsv)
+          SWA_HOST=$(az staticwebapp show -g "$RG" -n "$SWA_NAME" --query defaultHostname -o tsv)
 
           echo "functions_app_name=$FUNC_APP" >> "$GITHUB_OUTPUT"
+          echo "functions_url=https://$FUNC_HOST" >> "$GITHUB_OUTPUT"
+          echo "static_web_app_name=$SWA_NAME" >> "$GITHUB_OUTPUT"
+          echo "swa_url=https://$SWA_HOST" >> "$GITHUB_OUTPUT"
 
       - name: Deploy Azure Functions
         uses: Azure/functions-action@v1
@@ -60,10 +70,34 @@ jobs:
           scm-do-build-during-deployment: true
           enable-oryx-build: true
 
+      - name: Configure CORS
+        run: |
+          RG="${{ secrets.AZURE_RESOURCE_GROUP }}"
+          APP="${{ steps.infra.outputs.functions_app_name }}"
+          ORIGIN="${{ steps.infra.outputs.swa_url }}"
+
+          # 冪等になるよう、いったん削除してから追加する。
+          az functionapp cors remove -g "$RG" -n "$APP" --allowed-origins "$ORIGIN" --output none || true
+          az functionapp cors add -g "$RG" -n "$APP" --allowed-origins "$ORIGIN"
+
+      - name: Configure WebUI API URL
+        run: |
+          sed -i "s#http://localhost:7071/api#${{ steps.infra.outputs.functions_url }}/api#" web/js/config.js
+
+      - name: Get Static Web Apps deployment token
+        id: swa
+        run: |
+          TOKEN=$(az staticwebapp secrets list \
+            --resource-group "${{ secrets.AZURE_RESOURCE_GROUP }}" \
+            --name "${{ steps.infra.outputs.static_web_app_name }}" \
+            --query properties.apiKey -o tsv)
+          echo "::add-mask::$TOKEN"
+          echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
+
       - name: Deploy Static Web App
         uses: Azure/static-web-apps-deploy@v1
         with:
-          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          azure_static_web_apps_api_token: ${{ steps.swa.outputs.token }}
           repo_token: ${{ secrets.GITHUB_TOKEN }}
           action: upload
           app_location: web
