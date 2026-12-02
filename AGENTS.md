@@ -8,11 +8,11 @@ Design/specification repo for a vacancy-monitoring system (空室状態監視シ
 
 Read in order; `詳細設計書.md` is the source of truth for implementation.
 
-| File | Contents |
-| --- | --- |
-| `docs/要件定義書.md` | Requirements: FR / NFR / HW, acceptance criteria (T-01…) |
-| `docs/WebUI仕様書.md` | Screens, colors, display items, polling behavior |
-| `docs/詳細設計書.md` | TWELITE packet format, Cosmos DB schema, REST API, gateway/Functions/WebUI design, planned stack |
+| File                  | Contents                                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------------ |
+| `docs/要件定義書.md`  | Requirements: FR / NFR / HW, acceptance criteria (T-01…)                                         |
+| `docs/WebUI仕様書.md` | Screens, colors, display items, polling behavior                                                 |
+| `docs/詳細設計書.md`  | TWELITE packet format, Cosmos DB schema, REST API, gateway/Functions/WebUI design, planned stack |
 
 Filenames are Japanese — English searches (`requirements`, `spec`, `design`) will not match.
 
@@ -23,6 +23,15 @@ Filenames are Japanese — English searches (`requirements`, `spec`, `design`) w
 
 ## Conventions
 
-- Keep documentation in Japanese; record design decisions in the docs, not only in chat.
-- Branch naming: `docs/<topic>` (e.g. `docs/requirements-definition`, `docs/detailed-design`), merged to `main` via PR.
+- Please create a branch with an appropriate unit of work, implement the features, and then submit a pull request.
+- Please keep the scope of changes in the pull request easy to understand.
+- Regarding version control, make sure to commit at appropriate intervals.
+- Please build appropriate tests. CI/CD will be run using GitHub Actions.
+- Ensure that document consistency is maintained before and after implementation.
 - Remote: `github.com/nicerice21/check-vacancy-status`.
+- Please refer to reliable sources.
+
+## Reliable sources (list the manufacturer's website)
+
+- https://twelite.net/
+  - https://twelite.net/data-sheets/twelite-dip/blue-red/latest.html
