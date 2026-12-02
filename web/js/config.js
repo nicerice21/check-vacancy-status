@@ -10,6 +10,6 @@ window.CONFIG = {
   adminKey: "",
 
   rooms: {
-    "room-A": { name: "会議室A" },
+    "room_1-1": { name: "一階男子トイレ_1" },
   },
 };
