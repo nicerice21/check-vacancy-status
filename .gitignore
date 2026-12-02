@@ -1,0 +1,30 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.python_packages/
+
+# Azure Functions のローカル設定（秘密情報を含むためコミットしない）
+functions/local.settings.json
+
+# Node.js（Static Web Apps CLI 等）
+node_modules/
+
+# ゲートウェイの実行時生成物
+buffer.jsonl
+gateway.log
+*.log
+
+# エディタ / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,52 @@
+# ゲートウェイ（PC 常駐ソフト）
+
+MONOSTICK のシリアル出力（アスキー形式）を受信・解析し、Azure Functions の
+`POST /api/ingest` へ転送する .NET ワーカーサービス。
+
+詳細は `docs/詳細設計書.md` §4.1・§5 を参照。
+
+## 構成
+
+| ファイル              | 役割                                             |
+| --------------------- | ------------------------------------------------ |
+| `Program.cs`          | Host 構築・DI・BackgroundService 登録            |
+| `GatewayOptions.cs`   | 設定（シリアル / Azure / 部屋 / リトライ）       |
+| `TweliteParser.cs`    | アスキー形式パケットの解析・チェックサム検証     |
+| `SerialReceiver.cs`   | シリアル受信 → キュー                            |
+| `IngestSender.cs`     | キュー → ingest 送信（リトライ・退避）           |
+| `BufferStore.cs`      | 送信失敗時の `buffer.jsonl` 退避・再送           |
+| `IngestClient.cs`     | ingest API への HTTP クライアント                |
+| `tests/Gateway.Tests` | `TweliteParser` の単体テスト                     |
+
+## ビルド・テスト
+
+```powershell
+dotnet test ..\VacancyMonitor.sln
+```
+
+## 実行
+
+`appsettings.json` の `Serial.PortName` などを実機に合わせて設定する。
+秘密情報（`Azure.ApiKey`）はユーザーシークレットか環境変数で上書きする。
+
+```powershell
+dotnet user-secrets set "Azure:ApiKey" "<GATEWAY_API_KEY>"
+dotnet run
+```
+
+環境変数でも指定できる（`__` がセクション区切り）。
+
+```powershell
+$env:Azure__IngestUrl = "https://<functions-host>/api/ingest"
+$env:Azure__ApiKey = "<GATEWAY_API_KEY>"
+dotnet run
+```
+
+## 配布
+
+```powershell
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+```
+
+出力は `bin/Release/net10.0/win-x64/publish/Gateway.exe`。`appsettings.json` と
+合わせて配置すれば .NET ランタイムなしで動作する。
