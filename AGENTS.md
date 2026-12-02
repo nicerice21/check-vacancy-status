@@ -29,7 +29,7 @@ Filenames are Japanese — English searches (`requirements`, `spec`, `design`) w
 
 ## Non-obvious domain facts
 
-- Vacancy logic is easy to invert: the reed switch (NO, wired DI1–GND) **closes when the key is present**, pulling DI1 Low = 使用中 (occupied). Key removed → DI1 High = 空室 (vacant). See `詳細設計書.md` §4.1.2.
+- Vacancy logic is **inverted relative to the reed switch**: the reed switch (NO, wired DI1–GND) **closes when the magnet approaches**, pulling DI1 Low = 空室 (vacant) — the key is on its hook. Key removed → DI1 High = 使用中 (occupied). The raw signal is exposed as `IsReedSwitchOn`; the state mapping lives in `TwelitePacket.State`. See `詳細設計書.md` §4.1.2.
 - State-change detection happens **in the ingest API** (compares against `current_state`), not in the gateway — the gateway forwards every packet verbatim.
 - The MONOSTICK must run **App_Wings** (parent app). With another app installed it emits packets as `0x01` (arbitrary data), which the gateway rejects; the design expects `0x81`.
 - Real hardware verified: FTDI "USB Serial Port" (COM9 on this machine), child LID `0x78` (unconfigured default), ~3059 mV, LRC8 checksum matching `詳細設計書.md` §4.1.

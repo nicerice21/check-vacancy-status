@@ -71,7 +71,7 @@ public sealed class TweliteParser
             Lid: raw[0],
             Lqi: raw[4],
             BatteryMv: (raw[13] << 8) | raw[14],
-            IsOccupied: (diByte & 0x01) != 0,
+            IsReedSwitchOn: (diByte & 0x01) != 0,
             IsRegular: (diByte & 0x80) != 0,
             ReceivedAt: DateTimeOffset.UtcNow);
 
