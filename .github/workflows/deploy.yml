@@ -62,6 +62,19 @@ jobs:
           echo "static_web_app_name=$SWA_NAME" >> "$GITHUB_OUTPUT"
           echo "swa_url=https://$SWA_HOST" >> "$GITHUB_OUTPUT"
 
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install Functions dependencies
+        run: |
+          # Linux 消費プランは WEBSITE_RUN_FROM_PACKAGE（パッケージ実行）のため、
+          # 依存パッケージをパッケージ内に含める必要がある。
+          python -m pip install --upgrade pip
+          pip install -r functions/requirements.txt \
+            --target functions/.python_packages/lib/site-packages
+
       - name: Deploy Azure Functions
         uses: Azure/functions-action@v1
         with:

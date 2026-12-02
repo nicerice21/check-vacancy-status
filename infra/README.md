@@ -63,6 +63,8 @@ GitHub Actions（`.github/workflows/deploy.yml`）でインフラとアプリを
 
 ワークフローは以下も自動で行う。
 
+- Functions の Python 依存パッケージを `.python_packages/lib/site-packages` に
+  インストールして同梱（Linux 消費プランのパッケージ実行のため）
 - SWA のデプロイトークンを CLI で取得
 - Functions の CORS に SWA のオリジンを追加
 - `web/js/config.js` の `apiBase` を Functions の URL に置換
