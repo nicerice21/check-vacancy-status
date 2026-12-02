@@ -43,7 +43,17 @@ def get_store() -> CosmosStore:
     if _store is None:
         connection_string = os.environ["CosmosDBConnection"]
         database_name = os.environ.get("DB_NAME", "vacancy-db")
-        _store = CosmosStore(connection_string, database_name)
+        # ローカルの Cosmos DB エミュレーター（自己署名証明書）では false を指定する。
+        connection_verify = os.environ.get("COSMOS_CONNECTION_VERIFY", "true").lower() not in {
+            "false",
+            "0",
+            "no",
+        }
+        _store = CosmosStore(
+            connection_string,
+            database_name,
+            connection_verify=connection_verify,
+        )
     return _store
 
 

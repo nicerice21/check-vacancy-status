@@ -34,12 +34,20 @@ def main() -> int:
 
     room_id = f"smoke-{uuid.uuid4().hex[:8]}"
     now = datetime.now(timezone.utc)
+    connection_verify = os.environ.get("COSMOS_CONNECTION_VERIFY", "true").lower() not in {
+        "false",
+        "0",
+        "no",
+    }
 
-    # 疎通確認は自己署名証明書（エミュレーター）を許容する。
-    client = CosmosClient.from_connection_string(connection_string, connection_verify=False)
+    # 自己署名証明書（エミュレーター）を使う場合は COSMOS_CONNECTION_VERIFY=false を指定する。
+    client = CosmosClient.from_connection_string(
+        connection_string,
+        connection_verify=connection_verify,
+    )
     create_database_and_containers(client, DATABASE_NAME)
 
-    store = CosmosStore(connection_string, DATABASE_NAME, connection_verify=False)
+    store = CosmosStore(connection_string, DATABASE_NAME, connection_verify=connection_verify)
 
     print(f"room_id: {room_id}")
 
