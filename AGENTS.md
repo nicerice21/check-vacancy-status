@@ -2,7 +2,17 @@
 
 ## What this repository is
 
-Design/specification repo for a vacancy-monitoring system (空室状態監視システム) built on TWELITE + MONOSTICK + Azure. **No implementation code exists yet** — it currently holds only Japanese design documents. There is no build, test, lint, or CI to run; don't go looking for them.
+Repository for a vacancy-monitoring system (空室状態監視システム) built on TWELITE + MONOSTICK + Azure. It holds the Japanese design documents plus a scaffold of the implementation:
+
+| Directory    | Stack                          | State                                                              |
+| ------------ | ------------------------------ | ------------------------------------------------------------------ |
+| `gateway/`   | .NET 10 / C# worker service    | Serial receiver, ingest client, retry/buffer; parser unit-tested    |
+| `functions/` | Azure Functions (Python 3.12)  | Routes/validation only — Cosmos DB access returns 501              |
+| `web/`       | Static HTML/CSS/JS, Chart.js   | Status polling + admin skeleton — API returns 501 until implemented |
+
+- Build/test: `dotnet test VacancyMonitor.sln` (gateway tests).
+- Functions syntax check: `python -m compileall -q functions`.
+- CI: `.github/workflows/ci.yml`.
 
 ## Documentation (in `docs/`, all Japanese)
 

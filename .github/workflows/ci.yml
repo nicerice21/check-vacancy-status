@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  gateway:
+    name: Gateway (.NET)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+      - name: Test
+        run: dotnet test VacancyMonitor.sln --configuration Release
+
+  functions:
+    name: Functions (Python)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r functions/requirements.txt
+      - name: Syntax check
+        run: python -m compileall -q functions
+      - name: Import check
+        run: python -c "import sys; sys.path.insert(0, 'functions'); import function_app"
