@@ -29,8 +29,28 @@ dotnet test ..\VacancyMonitor.sln
 
 ## 実行
 
-`appsettings.json` の `Serial.PortName` などを実機に合わせて設定する。
-秘密情報（`Azure.ApiKey`）はユーザーシークレットか環境変数で上書きする。
+`appsettings.json` の `Serial` を実機に合わせて設定する。`PortName` が空の場合は
+**FTDI の MONOSTICK を自動検出**するため、Bluetooth などの関係のない COM ポートを
+開くことはない（`AutoDetect: false` で無効化できる）。
+
+```json
+"Serial": { "PortName": "", "AutoDetect": true, "BaudRate": 115200 }
+```
+
+ポートを固定する場合は `PortName` に `COM9` などを設定する。設定は環境変数や
+ユーザーシークレットでも上書きできる。
+
+```powershell
+# 環境変数で指定
+$env:Serial__PortName = "COM9"
+dotnet run
+
+# ユーザーシークレットで指定
+dotnet user-secrets set "Serial:PortName" "COM9"
+dotnet run
+```
+
+秘密情報（`Azure.ApiKey`）もユーザーシークレットか環境変数で上書きする。
 
 ```powershell
 dotnet user-secrets set "Azure:ApiKey" "<GATEWAY_API_KEY>"

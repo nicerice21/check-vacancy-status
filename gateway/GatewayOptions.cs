@@ -19,7 +19,11 @@ public sealed class GatewayOptions
 
 public sealed class SerialOptions
 {
-    public string PortName { get; set; } = "COM3";
+    /// <summary>空の場合は AutoDetect により MONOSTICK を探す。</summary>
+    public string PortName { get; set; } = string.Empty;
+
+    /// <summary>PortName が空のとき、FTDI（MONOSTICK）のポートを自動検出する。</summary>
+    public bool AutoDetect { get; set; } = true;
 
     public int BaudRate { get; set; } = 115200;
 }
