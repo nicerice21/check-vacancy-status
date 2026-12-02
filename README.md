@@ -20,9 +20,9 @@ web/         Static Web Apps（素の HTML/CSS/JS）
 docs/        設計ドキュメント（日本語）
 ```
 
-> **現状: スキャフォールド段階。** ディレクトリ構成・ビルド基盤・画面の骨組み・
-> パケットパーサーのみ実装済み。Cosmos DB アクセスや状態遷移判定などの機能は
-> 今後実装する（`functions/` の各 API は `501 Not Implemented` を返す）。
+> **現状: 機能実装フェーズ。** gateway のパケット受信・ingest 送信と、Functions の
+> 5 API（Cosmos DB 永続化）まで実装済み。WebUI はポーリング表示を行う骨組みで、
+> API の接続先は `web/js/config.js` で設定する。
 
 ## 開発環境
 

@@ -26,8 +26,10 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: pip install -r functions/requirements.txt
+        run: pip install -r functions/requirements.txt -r functions/requirements-dev.txt
       - name: Syntax check
         run: python -m compileall -q functions
       - name: Import check
         run: python -c "import sys; sys.path.insert(0, 'functions'); import function_app"
+      - name: Tests
+        run: python -m pytest functions/tests -q
