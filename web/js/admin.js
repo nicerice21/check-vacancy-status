@@ -6,6 +6,7 @@
   const STALE_MINUTES = 15; // ハートビート 5 分 × 3
   const OLD_DATA_MINUTES = 10;
   const REPLACE_THRESHOLD_MV = 2200;
+  const MIN_ESTIMATE_SPAN_MS = 60 * 60 * 1000; // 推計には最低 1 時間のデータを要求
   const HISTORY_PAGE_SIZE = 50;
   const MAX_HISTORY_LIMIT = 500;
   const STATE_LABELS = { vacant: "空室", occupied: "使用中", unknown: "状態不明" };
@@ -160,6 +161,11 @@
 
     if (points.length < 2) {
       return null;
+    }
+
+    const span = points[points.length - 1].t - points[0].t;
+    if (span < MIN_ESTIMATE_SPAN_MS) {
+      return null; // 短時間のデータでは傾向が安定しない
     }
 
     const n = points.length;

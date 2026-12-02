@@ -1,4 +1,4 @@
-using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
@@ -35,9 +35,13 @@ public sealed class IngestClient : IDisposable
             return false;
         }
 
+        // JsonContent は chunked 転送になり、Azure Functions 側で本文が読めない
+        // ことがあるため、Content-Length を持つ StringContent で送信する。
+        var json = JsonSerializer.Serialize(payload, JsonOptions);
+
         using var request = new HttpRequestMessage(HttpMethod.Post, _options.IngestUrl)
         {
-            Content = JsonContent.Create(payload, options: JsonOptions),
+            Content = new StringContent(json, Encoding.UTF8, "application/json"),
         };
         request.Headers.Add("X-API-Key", _options.ApiKey);
 
@@ -49,9 +53,11 @@ public sealed class IngestClient : IDisposable
                 return true;
             }
 
+            var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
             _logger.LogWarning(
-                "ingest が {StatusCode} を返しました。",
-                (int)response.StatusCode);
+                "ingest が {StatusCode} を返しました: {Body}",
+                (int)response.StatusCode,
+                errorBody);
             return false;
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested

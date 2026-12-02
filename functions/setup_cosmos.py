@@ -27,8 +27,16 @@ def main() -> int:
         return 1
 
     database_name = os.environ.get("DB_NAME", "vacancy-db")
+    connection_verify = os.environ.get("COSMOS_CONNECTION_VERIFY", "true").lower() not in {
+        "false",
+        "0",
+        "no",
+    }
 
-    client = CosmosClient.from_connection_string(connection_string)
+    client = CosmosClient.from_connection_string(
+        connection_string,
+        connection_verify=connection_verify,
+    )
     create_database_and_containers(client, database_name)
 
     for name, ttl in CONTAINERS:

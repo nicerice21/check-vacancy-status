@@ -5,6 +5,10 @@
     "FUNCTIONS_WORKER_RUNTIME": "python",
     "CosmosDBConnection": "<cosmos-db-connection-string>",
     "GATEWAY_API_KEY": "<gateway-api-key>",
-    "DB_NAME": "vacancy-db"
+    "DB_NAME": "vacancy-db",
+    "COSMOS_CONNECTION_VERIFY": "true"
+  },
+  "Host": {
+    "CORS": "*"
   }
 }

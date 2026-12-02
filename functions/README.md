@@ -32,6 +32,7 @@
 | `CosmosDBConnection` | Cosmos DB 接続文字列               |
 | `GATEWAY_API_KEY`    | ingest 用 API キー                 |
 | `DB_NAME`            | データベース名（例: `vacancy-db`） |
+| `COSMOS_CONNECTION_VERIFY` | 接続先の証明書を検証するか（既定 `true`）。ローカルの Cosmos DB エミュレーター（自己署名証明書）では `false` にする |
 
 ## セットアップ
 
@@ -61,6 +62,47 @@ python -m pytest tests -q
 
 Cosmos DB に依存しない `service.py` のロジック（状態変化判定・入力検証・CSV 整形）を
 フェイクストアで検証する。
+
+## フルスタックのローカル結合（実機 → Functions → Cosmos → WebUI）
+
+実機の MONOSTICK から WebUI までを通しで確認する手順。
+
+```powershell
+# 1. Cosmos DB エミュレーター（前述の docker run）と Azurite を起動
+docker start cosmos-emulator
+npx azurite --silent --location "$env:TEMP\azurite"
+
+# 2. DB / コンテナ作成（エミュレーターの自己署名証明書を許容）
+$env:COSMOS_CONNECTION_VERIFY = "false"
+python setup_cosmos.py "<emulator-connection-string>"
+
+# 3. local.settings.json を用意
+#    - CosmosDBConnection: エミュレーターの接続文字列
+#    - GATEWAY_API_KEY: 任意のキー
+#    - COSMOS_CONNECTION_VERIFY: "false"
+#    - Host.CORS: "*"（ローカルで WebUI から呼ぶため）
+
+# 4. Functions を起動
+func start --port 7071
+
+# 5. ゲートウェイ（実機 COM ポートを指定）
+$env:Serial__PortName = "COM9"
+$env:Azure__IngestUrl = "http://localhost:7071/api/ingest"
+$env:Azure__ApiKey = "<GATEWAY_API_KEY>"
+$env:Room__RoomId = "room-A"
+dotnet run --project ..\gateway
+
+# 6. WebUI
+npx http-server ..\web -p 8080
+```
+
+`Host.CORS: "*"` はローカル確認用。本番（Static Web Apps）では接続元を限定する。
+
+### 確認済み（2026-12-02）
+
+- 実機（COM9）→ ゲートウェイ → Functions → Cosmos DB → WebUI まで疎通
+- 鍵の抜き差しで `state_history` に vacant / occupied が記録され、WebUI に反映
+- 電池残量グラフ・履歴・死活監視・CSV/JSON エクスポートが実データで表示
 
 ## ローカルで Cosmos DB エミュレーターを使う
 
