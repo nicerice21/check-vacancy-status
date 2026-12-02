@@ -13,6 +13,7 @@ public sealed class IngestSender : BackgroundService
     private readonly Channel<TwelitePacket> _channel;
     private readonly IngestClient _client;
     private readonly BufferStore _buffer;
+    private readonly GatewayStatus _status;
     private readonly ILogger<IngestSender> _logger;
 
     public IngestSender(
@@ -20,12 +21,14 @@ public sealed class IngestSender : BackgroundService
         Channel<TwelitePacket> channel,
         IngestClient client,
         BufferStore buffer,
+        GatewayStatus status,
         ILogger<IngestSender> logger)
     {
         _options = options.Value;
         _channel = channel;
         _client = client;
         _buffer = buffer;
+        _status = status;
         _logger = logger;
     }
 
@@ -49,6 +52,7 @@ public sealed class IngestSender : BackgroundService
             }
 
             _logger.LogWarning("ingest への送信を断念し、退避ファイルへ書き出します: {File}", _buffer.Path);
+            _status.MarkSendFailed("ingest への送信に失敗しました。ネットワークまたは Azure の設定を確認してください。");
             await _buffer.AppendAsync(payload, stoppingToken);
         }
     }
@@ -85,6 +89,7 @@ public sealed class IngestSender : BackgroundService
         {
             if (await _client.SendAsync(payload, cancellationToken))
             {
+                _status.MarkSent(DateTimeOffset.Now);
                 return true;
             }
 

@@ -1,5 +1,5 @@
 param(
-    [string]$ExePath = (Join-Path $PSScriptRoot "..\bin\Release\net10.0\win-x64\publish\Gateway.exe"),
+    [string]$ExePath = (Join-Path $PSScriptRoot "..\bin\Release\net10.0-windows\win-x64\publish\Gateway.exe"),
     [switch]$Uninstall
 )
 
